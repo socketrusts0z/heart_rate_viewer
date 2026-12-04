@@ -1,9 +1,9 @@
-const SHEET_ID = '1kPRFNvWHzfxCz1xtqy0LJxP-38O-Pgr57d1EaxnmsbM';
-const SHEET_GID = '2034520358';
+const SOURCE_ID = '1kPRFNvWHzfxCz1xtqy0LJxP-38O-Pgr57d1EaxnmsbM';
+const TAB_ID = '2034520358';
 const REFRESH_MS = 2 * 60 * 1000;
 const MAX_READINGS = 24;
 const QUERY = 'select A, B, C where C is not null order by A desc limit ' + MAX_READINGS;
-const CALLBACK = '__heartRateSheetResponse';
+const CALLBACK = '__heartRateDataResponse';
 const bpm = document.getElementById('bpm');
 const measuredAt = document.getElementById('measured-at');
 const status = document.getElementById('status');
@@ -38,17 +38,17 @@ function parseDate(cell) {
   return null;
 }
 
-function loadSheet() {
+function loadReadings() {
   return new Promise(function(resolve, reject) {
     const params = new URLSearchParams();
-    params.set('gid', SHEET_GID);
+    params.set('gid', TAB_ID);
     params.set('headers', '1');
     params.set('tq', QUERY);
     params.set('tqx', 'out:json;responseHandler:' + CALLBACK);
     const script = document.createElement('script');
     const timeout = window.setTimeout(function() {
       cleanup();
-      reject(new Error('The sheet took too long to respond.'));
+      reject(new Error('Readings took too long to load.'));
     }, 15000);
     function cleanup() {
       window.clearTimeout(timeout);
@@ -58,16 +58,16 @@ function loadSheet() {
     window[CALLBACK] = function(payload) {
       cleanup();
       if (!payload || payload.status !== 'ok' || !payload.table) {
-        reject(new Error('The sheet returned an unexpected response.'));
+        reject(new Error('The readings source returned an unexpected response.'));
         return;
       }
       resolve(payload.table.rows || []);
     };
     script.onerror = function() {
       cleanup();
-      reject(new Error('Could not reach the Google Sheet.'));
+      reject(new Error('Could not reach the readings source.'));
     };
-    script.src = 'https://docs.google.com/spreadsheets/d/' + SHEET_ID + '/gviz/tq?' + params.toString();
+    script.src = 'https://docs.google.com/spreadsheets/d/' + SOURCE_ID + '/gviz/tq?' + params.toString();
     document.head.appendChild(script);
   });
 }
@@ -126,9 +126,9 @@ async function refresh() {
   busy = true;
   refreshButton.disabled = true;
   refreshButton.setAttribute('aria-busy', 'true');
-  status.textContent = 'Checking the sheet…';
+  status.textContent = 'Checking for new readings…';
   try {
-    const rows = await loadSheet();
+    const rows = await loadReadings();
     const readings = rows.map(function(row) {
       const cells = row && row.c ? row.c : [];
       return { measuredAt: parseDate(cells[0]), bpm: parseNumber(cells[2]) };
@@ -141,11 +141,11 @@ async function refresh() {
     render(readings);
     status.textContent = readings.length
       ? 'Checked at ' + formatDate(latestCheck, { hour: 'numeric', minute: '2-digit' }) + ' · refreshes every 2 minutes'
-      : 'The sheet is connected, but there are no readings yet.';
+      : 'No readings are available yet.';
   } catch (error) {
     status.textContent = latestCheck
       ? 'Could not refresh. Showing the last successful reading from ' + formatDate(latestCheck, { hour: 'numeric', minute: '2-digit' }) + '.'
-      : 'Could not load the sheet. Check that link access is enabled, then try again.';
+      : 'Could not load readings. Try again in a moment.';
     if (!latestCheck) render([]);
   } finally {
     busy = false;
