@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#101311">
-  <meta name="description" content="A live heart-rate display connected to a Google Sheet.">
+  <meta name="description" content="A live heart-rate display connected to your readings.">
   <title>Heart Rate · Live</title>
   <link rel="stylesheet" href="style.css">
   <script src="dashboard.js" defer></script>
@@ -12,14 +12,14 @@
 <body>
   <header class="topbar">
     <a class="brand" href="./"><span class="brand-mark" aria-hidden="true">♥</span><span>pulse<span class="brand-light">/live</span></span></a>
-    <div class="connection"><span class="connection-dot" aria-hidden="true"></span> SHEET CONNECTED</div>
+    <div class="connection"><span class="connection-dot" aria-hidden="true"></span> CONNECTED</div>
   </header>
   <main>
     <section class="intro" aria-labelledby="page-title">
       <div>
         <p class="eyebrow">A LITTLE SIGNAL, RIGHT NOW</p>
         <h1 id="page-title">Your heart,<br><em>in the moment.</em></h1>
-        <p class="lede">The latest reading from your heart-rate sheet, refreshed automatically.</p>
+        <p class="lede">The latest heart-rate reading, refreshed automatically.</p>
       </div>
       <div class="intro-mark" aria-hidden="true"><span>♥</span></div>
     </section>
@@ -27,7 +27,7 @@
     <section class="dashboard" aria-label="Heart rate dashboard">
       <article class="current-card">
         <div class="card-top">
-          <div><p class="card-label">LATEST READING</p><p class="source-label">From Hourly Heart Rate</p></div>
+          <div><p class="card-label">LATEST READING</p><p class="source-label">Current pulse</p></div>
           <span class="live-tag"><span aria-hidden="true"></span> LIVE</span>
         </div>
         <div class="reading" aria-live="polite" aria-atomic="true">
@@ -37,12 +37,12 @@
           <div class="pulse-line" aria-hidden="true"><span></span></div>
           <div class="measured"><span class="muted">MEASURED</span><time id="measured-at">Waiting for a reading…</time></div>
         </div>
-        <p id="status" class="status" role="status">Connecting to the sheet…</p>
+        <p id="status" class="status" role="status">Connecting to your readings…</p>
       </article>
 
       <article class="trend-card">
         <div class="trend-head">
-          <div><p class="card-label">RECENT TREND</p><p class="source-label">Latest readings in the sheet</p></div>
+          <div><p class="card-label">RECENT TREND</p><p class="source-label">Recent measurements</p></div>
           <button id="refresh" type="button">Refresh</button>
         </div>
         <div class="chart-wrap">
