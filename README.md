@@ -1,13 +1,9 @@
 # Live Heart Rate
 
-A small GitHub Pages dashboard that reads the latest heart-rate value from the Google Sheet and refreshes every two minutes. It shows the latest reading and a short trend from recent rows.
+A small GitHub Pages dashboard that displays the latest heart-rate value and a short trend from recent measurements. It refreshes every two minutes.
 
-## Data source
-
-The page reads the \`SHRT\` column from the \`Form Responses 1\` tab in the \`Hourly Heart Rate\` sheet. It requests the latest 24 rows directly from Google's read-only Visualization endpoint; readings are not copied into this repository.
-
-The sheet currently allows anyone with the link to view it. The dashboard is public too, so visitors can see the readings it displays. To change the source, update \`SHEET_ID\`, \`SHEET_GID\`, and the selected columns in \`dashboard.js\`.
+The page fetches readings directly from the configured public data source. Readings are not copied into this repository. Update \`SOURCE_ID\`, \`TAB_ID\`, and the query in \`dashboard.js\` to change the source.
 
 ## GitHub Pages
 
-In the repository settings, enable Pages from the \`main\` branch and the root folder. The page is plain HTML, CSS, and JavaScript, so no build step is needed.
+Pages is enabled for this repository. The page uses plain HTML, CSS, and JavaScript, with no build step.
