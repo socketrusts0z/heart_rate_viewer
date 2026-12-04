@@ -2,7 +2,7 @@
 
 A small GitHub Pages dashboard that displays the latest heart-rate value and a short trend from recent measurements. It refreshes every two minutes.
 
-The page fetches readings directly from the configured public data source. Readings are not copied into this repository. Update \`SOURCE_ID\`, \`TAB_ID\`, and the query in \`dashboard.js\` to change the source.
+The date comes from the form submission timestamp. The displayed measurement time comes from the `Time` field, so submission delays do not change when the reading appears to have been measured. Readings are fetched directly from the configured public data source and are not copied into this repository.
 
 ## GitHub Pages
 
