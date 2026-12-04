@@ -39,54 +39,24 @@ function parseDate(cell) {
 }
 
 
-function parseTime(cell) {
-  if (!cell) return null;
+function formatTime(cell) {
+  if (!cell) return '';
   const formatted = typeof cell.f === 'string' ? cell.f.trim() : '';
-  const pattern = /^([0-9]{1,2}):([0-9]{2})(?::([0-9]{2}))? *(AM|PM)?$/i;
-  const match = formatted.match(pattern);
-  if (match) {
-    let hour = Number(match[1]);
-    const meridiem = (match[4] || '').toUpperCase();
-    if (meridiem === 'AM' && hour === 12) hour = 0;
-    if (meridiem === 'PM' && hour !== 12) hour += 12;
-    return { hour: hour, minute: Number(match[2]), second: Number(match[3] || 0) };
-  }
+  if (formatted) return formatted.replace(/:00(?= *(AM|PM)$)/i, '');
   const value = cell.v;
+  if (value instanceof Date && !Number.isNaN(value.getTime())) {
+    return formatDate(value, { hour: 'numeric', minute: '2-digit' });
+  }
   if (typeof value === 'number' && Number.isFinite(value)) {
     const totalSeconds = Math.round((((value % 1) + 1) % 1) * 86400) % 86400;
-    return {
-      hour: Math.floor(totalSeconds / 3600),
-      minute: Math.floor((totalSeconds % 3600) / 60),
-      second: totalSeconds % 60
-    };
+    const time = new Date(2000, 0, 1,
+      Math.floor(totalSeconds / 3600),
+      Math.floor((totalSeconds % 3600) / 60),
+      totalSeconds % 60
+    );
+    return formatDate(time, { hour: 'numeric', minute: '2-digit' });
   }
-  if (value instanceof Date && !Number.isNaN(value.getTime())) {
-    return { hour: value.getHours(), minute: value.getMinutes(), second: value.getSeconds() };
-  }
-  const text = String(value === null || value === undefined ? '' : value).trim();
-  const textMatch = text.match(pattern);
-  if (textMatch) {
-    let hour = Number(textMatch[1]);
-    const meridiem = (textMatch[4] || '').toUpperCase();
-    if (meridiem === 'AM' && hour === 12) hour = 0;
-    if (meridiem === 'PM' && hour !== 12) hour += 12;
-    return { hour: hour, minute: Number(textMatch[2]), second: Number(textMatch[3] || 0) };
-  }
-  return null;
-}
-
-function measurementDate(timestampCell, timeCell) {
-  const submittedAt = parseDate(timestampCell);
-  const time = parseTime(timeCell);
-  if (!submittedAt || !time) return null;
-  return new Date(
-    submittedAt.getFullYear(),
-    submittedAt.getMonth(),
-    submittedAt.getDate(),
-    time.hour,
-    time.minute,
-    time.second
-  );
+  return String(value === null || value === undefined ? '' : value).trim();
 }
 
 function loadReadings() {
@@ -167,8 +137,7 @@ function render(readings) {
     return;
   }
   bpm.textContent = String(Math.round(latest.bpm));
-  measuredAt.dateTime = latest.measuredAt.toISOString();
-  measuredAt.textContent = formatDate(latest.measuredAt, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
+  measuredAt.textContent = formatDate(latest.submittedAt, { month: 'short', day: 'numeric' }) + ', ' + (latest.timeLabel || 'Time not available');
   renderChart(readings);
 }
 
@@ -182,11 +151,11 @@ async function refresh() {
     const rows = await loadReadings();
     const readings = rows.map(function(row) {
       const cells = row && row.c ? row.c : [];
-      return { measuredAt: measurementDate(cells[0], cells[1]), bpm: parseNumber(cells[2]) };
+      return { submittedAt: parseDate(cells[0]), timeLabel: formatTime(cells[1]), bpm: parseNumber(cells[2]) };
     }).filter(function(reading) {
-      return reading.measuredAt && Number.isFinite(reading.bpm);
+      return reading.submittedAt && Number.isFinite(reading.bpm);
     }).sort(function(a, b) {
-      return b.measuredAt.getTime() - a.measuredAt.getTime();
+      return b.submittedAt.getTime() - a.submittedAt.getTime();
     }).slice(0, MAX_READINGS);
     latestCheck = new Date();
     render(readings);
