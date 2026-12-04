@@ -1,7 +1,13 @@
-# Public heart-rate dashboard
+# Live Heart Rate
 
-This GitHub Pages dashboard displays only the latest shared reading for each username.
+A small GitHub Pages dashboard that reads the latest heart-rate value from the Google Sheet and refreshes every two minutes. It shows the latest reading and a short trend from recent rows.
 
-## Enable the read-only endpoint
+## Data source
 
-In Supabase SQL Editor, run [`public_dashboard.sql`](public_dashboard.sql). It creates a narrowly scoped public function returning only `username`, `bpm`, and `measured_at`; it cannot return the private history table, user IDs, or installation IDs.
+The page reads the \`SHRT\` column from the \`Form Responses 1\` tab in the \`Hourly Heart Rate\` sheet. It requests the latest 24 rows directly from Google's read-only Visualization endpoint; readings are not copied into this repository.
+
+The sheet currently allows anyone with the link to view it. The dashboard is public too, so visitors can see the readings it displays. To change the source, update \`SHEET_ID\`, \`SHEET_GID\`, and the selected columns in \`dashboard.js\`.
+
+## GitHub Pages
+
+In the repository settings, enable Pages from the \`main\` branch and the root folder. The page is plain HTML, CSS, and JavaScript, so no build step is needed.
