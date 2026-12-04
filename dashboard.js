@@ -1,85 +1,164 @@
-const SUPABASE_URL = 'https://kmhrcqposrxjeogadlht.supabase.co';
-const SUPABASE_PUBLISHABLE_KEY = 'sb_publishable_-yvM6oC9nyggjmelvZ851w_QnK_vk1h';
-const endpoint = `${SUPABASE_URL}/rest/v1/rpc/latest_dashboard_readings`;
-const grid = document.getElementById('readings');
+const SHEET_ID = '1kPRFNvWHzfxCz1xtqy0LJxP-38O-Pgr57d1EaxnmsbM';
+const SHEET_GID = '2034520358';
+const REFRESH_MS = 2 * 60 * 1000;
+const MAX_READINGS = 24;
+const QUERY = 'select A, B, C where C is not null order by A desc limit ' + MAX_READINGS;
+const CALLBACK = '__heartRateSheetResponse';
+const bpm = document.getElementById('bpm');
+const measuredAt = document.getElementById('measured-at');
 const status = document.getElementById('status');
-const refresh = document.getElementById('refresh');
-const search = document.getElementById('search');
-let data = [];
+const refreshButton = document.getElementById('refresh');
+const chartLine = document.getElementById('chart-line');
+const chartArea = document.getElementById('chart-area');
+const chartDot = document.getElementById('chart-dot');
+const chartEmpty = document.getElementById('chart-empty');
+const rangeLabel = document.getElementById('range-label');
 let busy = false;
-let lastSuccess = null;
-const fresh = r => Date.now() - Date.parse(r.measured_at) <= 2 * 60 * 60 * 1000;
-const element = (tag, className, text) => {
-  const node = document.createElement(tag);
-  node.className = className;
-  if (text !== undefined) node.textContent = text;
-  return node;
-};
-function age(value) {
-  const minutes = Math.max(0, Math.floor((Date.now() - Date.parse(value)) / 60000));
-  if (minutes < 1) return 'Just now';
-  if (minutes < 60) return `${minutes} min ago`;
-  if (minutes < 1440) return `${Math.floor(minutes / 60)} hr ago`;
-  return `${Math.floor(minutes / 1440)} days ago`;
+let latestCheck = null;
+
+function parseNumber(cell) {
+  if (!cell) return NaN;
+  const value = cell.v === null || cell.v === undefined ? cell.f : cell.v;
+  if (typeof value === 'number') return value;
+  return Number.parseFloat(String(value).replace(/,/g, '').replace(/[^\d.+-]/g, ''));
 }
-function render() {
-  document.getElementById('total').textContent = data.length;
-  document.getElementById('recent').textContent = data.filter(fresh).length;
-  document.getElementById('stale').textContent = data.filter(r => !fresh(r)).length;
-  const visible = data.filter(r => r.username.toLowerCase().includes(search.value.trim().toLowerCase()));
-  document.getElementById('count').textContent = `${visible.length} ${visible.length === 1 ? 'person' : 'people'}`;
-  grid.replaceChildren();
-  if (!visible.length) {
-    grid.append(element('div', 'empty', search.value ? 'No usernames match your search.' : 'No shared readings yet. Sync from the iPhone app to appear here.'));
-    return;
+
+function parseDate(cell) {
+  if (!cell) return null;
+  const value = cell.v;
+  if (value instanceof Date && !Number.isNaN(value.getTime())) return value;
+  if (typeof value === 'string') {
+    const parsed = new Date(value);
+    if (!Number.isNaN(parsed.getTime())) return parsed;
   }
-  visible.forEach((r, index) => {
-    const isFresh = fresh(r);
-    const card = element('article', 'reading');
-    card.style.setProperty('--delay', `${Math.min(index, 8) * 40}ms`);
-    const head = element('div', 'card-head');
-    const identity = element('div', 'identity');
-    identity.append(element('div', 'avatar', r.username.slice(0, 2).toUpperCase()), element('h3', 'name', `@${r.username}`));
-    head.append(identity, element('span', `badge ${isFresh ? 'recent' : 'stale'}`, isFresh ? 'Recent' : 'Stale'));
-    const value = element('div', 'value');
-    value.append(element('span', 'bpm', Math.round(Number(r.bpm))), element('span', 'unit', 'BPM'), element('span', `heart ${isFresh ? 'pulse' : ''}`, '♥'));
-    const time = element('time', 'age', age(r.measured_at));
-    time.dateTime = r.measured_at;
-    time.title = new Date(r.measured_at).toLocaleString();
-    const foot = element('div', 'card-foot');
-    foot.append(time, element('span', 'timestamp', new Date(r.measured_at).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })));
-    card.append(head, value, foot);
-    grid.append(card);
+  if (typeof cell.f === 'string') {
+    const parsed = new Date(cell.f);
+    if (!Number.isNaN(parsed.getTime())) return parsed;
+  }
+  return null;
+}
+
+function loadSheet() {
+  return new Promise(function(resolve, reject) {
+    const params = new URLSearchParams();
+    params.set('gid', SHEET_GID);
+    params.set('headers', '1');
+    params.set('tq', QUERY);
+    params.set('tqx', 'out:json;responseHandler:' + CALLBACK);
+    const script = document.createElement('script');
+    const timeout = window.setTimeout(function() {
+      cleanup();
+      reject(new Error('The sheet took too long to respond.'));
+    }, 15000);
+    function cleanup() {
+      window.clearTimeout(timeout);
+      script.remove();
+      delete window[CALLBACK];
+    }
+    window[CALLBACK] = function(payload) {
+      cleanup();
+      if (!payload || payload.status !== 'ok' || !payload.table) {
+        reject(new Error('The sheet returned an unexpected response.'));
+        return;
+      }
+      resolve(payload.table.rows || []);
+    };
+    script.onerror = function() {
+      cleanup();
+      reject(new Error('Could not reach the Google Sheet.'));
+    };
+    script.src = 'https://docs.google.com/spreadsheets/d/' + SHEET_ID + '/gviz/tq?' + params.toString();
+    document.head.appendChild(script);
   });
 }
-async function load() {
+
+function formatDate(date, options) {
+  return new Intl.DateTimeFormat(undefined, options).format(date);
+}
+
+function renderChart(readings) {
+  if (!readings.length) {
+    chartLine.setAttribute('points', '');
+    chartArea.setAttribute('d', '');
+    chartEmpty.hidden = false;
+    chartDot.setAttribute('r', '0');
+    rangeLabel.textContent = 'Waiting for data';
+    return;
+  }
+  chartEmpty.hidden = true;
+  const ordered = readings.slice().reverse();
+  const values = ordered.map(function(reading) { return reading.bpm; });
+  const low = Math.min.apply(null, values);
+  const high = Math.max.apply(null, values);
+  const spread = Math.max(high - low, 8);
+  const points = values.map(function(value, index) {
+    const x = ordered.length === 1 ? 300 : 12 + index * (576 / (ordered.length - 1));
+    const y = 160 - ((value - (low - (spread * 0.18))) / (spread * 1.36)) * 130;
+    return [x, y];
+  });
+  const pointString = points.map(function(point) { return point[0] + ',' + point[1]; }).join(' ');
+  chartLine.setAttribute('points', pointString);
+  const first = points[0];
+  const last = points[points.length - 1];
+  chartArea.setAttribute('d', 'M ' + first[0] + ' 180 L ' + pointString.replace(/ /g, ' L ') + ' L ' + last[0] + ' 180 Z');
+  chartDot.setAttribute('cx', String(last[0]));
+  chartDot.setAttribute('cy', String(last[1]));
+  chartDot.setAttribute('r', '5');
+  rangeLabel.textContent = ordered.length + (ordered.length === 1 ? ' reading' : ' readings');
+}
+
+function render(readings) {
+  const latest = readings[0];
+  if (!latest) {
+    bpm.textContent = '—';
+    measuredAt.textContent = 'No readings yet';
+    renderChart([]);
+    return;
+  }
+  bpm.textContent = String(Math.round(latest.bpm));
+  measuredAt.dateTime = latest.measuredAt.toISOString();
+  measuredAt.textContent = formatDate(latest.measuredAt, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
+  renderChart(readings);
+}
+
+async function refresh() {
   if (busy) return;
   busy = true;
-  refresh.disabled = true;
-  refresh.setAttribute('aria-busy', 'true');
-  status.textContent = 'Checking for new readings…';
+  refreshButton.disabled = true;
+  refreshButton.setAttribute('aria-busy', 'true');
+  status.textContent = 'Checking the sheet…';
   try {
-    const response = await fetch(endpoint, {
-      method: 'POST', signal: AbortSignal.timeout(15000),
-      headers: { apikey: SUPABASE_PUBLISHABLE_KEY, 'Content-Type': 'application/json' }, body: '{}'
-    });
-    if (!response.ok) throw new Error(`HTTP ${response.status}`);
-    const payload = await response.json();
-    if (!Array.isArray(payload)) throw new Error('Unexpected response');
-    data = payload.filter(r => typeof r.username === 'string' && Number.isFinite(Number(r.bpm)) && Number.isFinite(Date.parse(r.measured_at)))
-      .sort((a, b) => Date.parse(b.measured_at) - Date.parse(a.measured_at) || a.username.localeCompare(b.username));
-    lastSuccess = new Date();
-    status.textContent = `Checked at ${lastSuccess.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })} · Refreshes every 2 minutes`;
-    render();
+    const rows = await loadSheet();
+    const readings = rows.map(function(row) {
+      const cells = row && row.c ? row.c : [];
+      return { measuredAt: parseDate(cells[0]), bpm: parseNumber(cells[2]) };
+    }).filter(function(reading) {
+      return reading.measuredAt && Number.isFinite(reading.bpm);
+    }).sort(function(a, b) {
+      return b.measuredAt.getTime() - a.measuredAt.getTime();
+    }).slice(0, MAX_READINGS);
+    latestCheck = new Date();
+    render(readings);
+    status.textContent = readings.length
+      ? 'Checked at ' + formatDate(latestCheck, { hour: 'numeric', minute: '2-digit' }) + ' · refreshes every 2 minutes'
+      : 'The sheet is connected, but there are no readings yet.';
   } catch (error) {
-    status.textContent = lastSuccess ? `Couldn’t refresh. Showing readings from the last successful check (${lastSuccess.toLocaleTimeString()}).` : 'Couldn’t load readings. Try refreshing in a moment.';
-    if (!lastSuccess) grid.replaceChildren(element('div', 'empty', 'Readings are temporarily unavailable.'));
+    status.textContent = latestCheck
+      ? 'Could not refresh. Showing the last successful reading from ' + formatDate(latestCheck, { hour: 'numeric', minute: '2-digit' }) + '.'
+      : 'Could not load the sheet. Check that link access is enabled, then try again.';
+    if (!latestCheck) render([]);
   } finally {
-    busy = false; refresh.disabled = false; refresh.setAttribute('aria-busy', 'false');
+    busy = false;
+    refreshButton.disabled = false;
+    refreshButton.setAttribute('aria-busy', 'false');
   }
 }
-refresh.addEventListener('click', load);
-search.addEventListener('input', render);
-document.addEventListener('visibilitychange', () => { if (!document.hidden) load(); });
-setInterval(() => { if (!document.hidden) load(); }, 120000);
-load();
+
+refreshButton.addEventListener('click', refresh);
+document.addEventListener('visibilitychange', function() {
+  if (!document.hidden) refresh();
+});
+window.setInterval(function() {
+  if (!document.hidden) refresh();
+}, REFRESH_MS);
+refresh();
