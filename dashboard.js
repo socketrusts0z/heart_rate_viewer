@@ -38,6 +38,56 @@ function parseDate(cell) {
   return null;
 }
 
+
+function parseTime(cell) {
+  if (!cell) return null;
+  const formatted = typeof cell.f === 'string' ? cell.f.trim() : '';
+  const match = formatted.match(/^(\\d{1,2}):(\\d{2})(?::(\\d{2}))?\\s*(AM|PM)?$/i);
+  if (match) {
+    let hour = Number(match[1]);
+    const meridiem = (match[4] || '').toUpperCase();
+    if (meridiem === 'AM' && hour === 12) hour = 0;
+    if (meridiem === 'PM' && hour !== 12) hour += 12;
+    return { hour: hour, minute: Number(match[2]), second: Number(match[3] || 0) };
+  }
+  const value = cell.v;
+  if (typeof value === 'number' && Number.isFinite(value)) {
+    const totalSeconds = Math.round((((value % 1) + 1) % 1) * 86400) % 86400;
+    return {
+      hour: Math.floor(totalSeconds / 3600),
+      minute: Math.floor((totalSeconds % 3600) / 60),
+      second: totalSeconds % 60
+    };
+  }
+  if (value instanceof Date && !Number.isNaN(value.getTime())) {
+    return { hour: value.getHours(), minute: value.getMinutes(), second: value.getSeconds() };
+  }
+  const text = String(value === null || value === undefined ? '' : value).trim();
+  const textMatch = text.match(/^(\\d{1,2}):(\\d{2})(?::(\\d{2}))?\\s*(AM|PM)?$/i);
+  if (textMatch) {
+    let hour = Number(textMatch[1]);
+    const meridiem = (textMatch[4] || '').toUpperCase();
+    if (meridiem === 'AM' && hour === 12) hour = 0;
+    if (meridiem === 'PM' && hour !== 12) hour += 12;
+    return { hour: hour, minute: Number(textMatch[2]), second: Number(textMatch[3] || 0) };
+  }
+  return null;
+}
+
+function measurementDate(timestampCell, timeCell) {
+  const submittedAt = parseDate(timestampCell);
+  const time = parseTime(timeCell);
+  if (!submittedAt || !time) return null;
+  return new Date(
+    submittedAt.getFullYear(),
+    submittedAt.getMonth(),
+    submittedAt.getDate(),
+    time.hour,
+    time.minute,
+    time.second
+  );
+}
+
 function loadReadings() {
   return new Promise(function(resolve, reject) {
     const params = new URLSearchParams();
@@ -131,7 +181,7 @@ async function refresh() {
     const rows = await loadReadings();
     const readings = rows.map(function(row) {
       const cells = row && row.c ? row.c : [];
-      return { measuredAt: parseDate(cells[0]), bpm: parseNumber(cells[2]) };
+      return { measuredAt: measurementDate(cells[0], cells[1]), bpm: parseNumber(cells[2]) };
     }).filter(function(reading) {
       return reading.measuredAt && Number.isFinite(reading.bpm);
     }).sort(function(a, b) {
