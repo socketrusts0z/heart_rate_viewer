@@ -3,29 +3,66 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#f7f5f0">
-  <title>Heart Rate Share · Community</title>
+  <meta name="theme-color" content="#101311">
+  <meta name="description" content="A live heart-rate display connected to a Google Sheet.">
+  <title>Heart Rate · Live</title>
   <link rel="stylesheet" href="style.css">
   <script src="dashboard.js" defer></script>
 </head>
 <body>
-  <header class="topbar"><a class="brand" href="./"><span class="brand-mark" aria-hidden="true">♥</span> Heart Rate Share</a><span class="top-label">COMMUNITY DASHBOARD</span></header>
+  <header class="topbar">
+    <a class="brand" href="./"><span class="brand-mark" aria-hidden="true">♥</span><span>pulse<span class="brand-light">/live</span></span></a>
+    <div class="connection"><span class="connection-dot" aria-hidden="true"></span> SHEET CONNECTED</div>
+  </header>
   <main>
-    <section class="hero" aria-labelledby="title">
-      <div><p class="eyebrow">A LITTLE CONNECTION, ONE BEAT AT A TIME</p><h1 id="title">Everyone’s<br><em>latest beat.</em></h1><p class="intro">A shared snapshot from Apple Watch.<br>Find your people and see when they last checked in.</p></div>
-      <div class="hero-art" aria-hidden="true"><div class="orbit orbit-one"></div><div class="orbit orbit-two"></div><span class="hero-heart">♥</span><span class="art-caption">CONNECTED BY HEART</span></div>
+    <section class="intro" aria-labelledby="page-title">
+      <div>
+        <p class="eyebrow">A LITTLE SIGNAL, RIGHT NOW</p>
+        <h1 id="page-title">Your heart,<br><em>in the moment.</em></h1>
+        <p class="lede">The latest reading from your heart-rate sheet, refreshed automatically.</p>
+      </div>
+      <div class="intro-mark" aria-hidden="true"><span>♥</span></div>
     </section>
-    <section class="stats" aria-label="Reading overview">
-      <div><span class="stat-label">People sharing</span><strong id="total">—</strong></div>
-      <div><span class="stat-label"><span class="dot"></span>Measured within 2 hours</span><strong id="recent">—</strong></div>
-      <div><span class="stat-label">Older readings</span><strong id="stale">—</strong></div>
+
+    <section class="dashboard" aria-label="Heart rate dashboard">
+      <article class="current-card">
+        <div class="card-top">
+          <div><p class="card-label">LATEST READING</p><p class="source-label">From Hourly Heart Rate</p></div>
+          <span class="live-tag"><span aria-hidden="true"></span> LIVE</span>
+        </div>
+        <div class="reading" aria-live="polite" aria-atomic="true">
+          <span id="bpm">—</span><span class="unit">BPM</span>
+        </div>
+        <div class="reading-footer">
+          <div class="pulse-line" aria-hidden="true"><span></span></div>
+          <div class="measured"><span class="muted">MEASURED</span><time id="measured-at">Waiting for a reading…</time></div>
+        </div>
+        <p id="status" class="status" role="status">Connecting to the sheet…</p>
+      </article>
+
+      <article class="trend-card">
+        <div class="trend-head">
+          <div><p class="card-label">RECENT TREND</p><p class="source-label">Latest readings in the sheet</p></div>
+          <button id="refresh" type="button">Refresh</button>
+        </div>
+        <div class="chart-wrap">
+          <svg id="trend" viewBox="0 0 600 190" role="img" aria-labelledby="trend-title trend-description">
+            <title id="trend-title">Recent heart-rate readings</title>
+            <desc id="trend-description">A chart of recent heart-rate measurements.</desc>
+            <line class="chart-guide" x1="0" y1="30" x2="600" y2="30"></line>
+            <line class="chart-guide" x1="0" y1="95" x2="600" y2="95"></line>
+            <line class="chart-guide" x1="0" y1="160" x2="600" y2="160"></line>
+            <path id="chart-area" class="chart-area" d=""></path>
+            <polyline id="chart-line" class="chart-line" points=""></polyline>
+            <circle id="chart-dot" class="chart-dot" cx="0" cy="0" r="5"></circle>
+          </svg>
+          <div id="chart-empty" class="chart-empty">Your recent readings will appear here.</div>
+        </div>
+        <div class="trend-foot"><span>OLDER</span><span id="range-label">Waiting for data</span><span>NEWER</span></div>
+        <p class="refresh-note">Updates automatically every 2 minutes.</p>
+      </article>
     </section>
-    <section class="community" aria-labelledby="community-title">
-      <div class="section-head"><div><h2 id="community-title">The community <span id="count"></span></h2><p id="status" role="status">Loading readings…</p></div><button id="refresh" type="button"><span aria-hidden="true">↻</span> Refresh</button></div>
-      <label class="search"><span aria-hidden="true">⌕</span><input id="search" type="search" placeholder="Find a username" aria-label="Search usernames" autocomplete="off"></label>
-      <div id="readings" class="grid" aria-live="polite" aria-label="Latest heart-rate readings"><div class="empty">Loading the latest shared readings…</div></div>
-    </section>
-    <footer><span>Made for staying connected.</span><span>Latest measurements, not live monitoring. “Stale” means older than 2 hours.</span></footer>
+    <footer><span>Shared from your Google Sheet.</span><span>Anyone who can view this page can see the readings it displays.</span></footer>
   </main>
 </body>
 </html>
