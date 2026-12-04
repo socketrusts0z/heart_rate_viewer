@@ -42,7 +42,8 @@ function parseDate(cell) {
 function parseTime(cell) {
   if (!cell) return null;
   const formatted = typeof cell.f === 'string' ? cell.f.trim() : '';
-  const match = formatted.match(/^(\\d{1,2}):(\\d{2})(?::(\\d{2}))?\\s*(AM|PM)?$/i);
+  const pattern = /^([0-9]{1,2}):([0-9]{2})(?::([0-9]{2}))? *(AM|PM)?$/i;
+  const match = formatted.match(pattern);
   if (match) {
     let hour = Number(match[1]);
     const meridiem = (match[4] || '').toUpperCase();
@@ -63,7 +64,7 @@ function parseTime(cell) {
     return { hour: value.getHours(), minute: value.getMinutes(), second: value.getSeconds() };
   }
   const text = String(value === null || value === undefined ? '' : value).trim();
-  const textMatch = text.match(/^(\\d{1,2}):(\\d{2})(?::(\\d{2}))?\\s*(AM|PM)?$/i);
+  const textMatch = text.match(pattern);
   if (textMatch) {
     let hour = Number(textMatch[1]);
     const meridiem = (textMatch[4] || '').toUpperCase();
